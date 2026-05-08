@@ -1,0 +1,151 @@
+<!-- ============================================================
+     BackOffice Admin – Modération des publications & signalements
+     ============================================================ -->
+<div class="container-fluid py-4">
+  <h2 class="mb-4">
+    <i class="bi bi-shield-check me-2 text-primary"></i>
+    Modération – Fil Social
+  </h2>
+
+  <!-- Onglets -->
+  <ul class="nav nav-tabs mb-4">
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="activeTab === 'reports'" (click)="activeTab = 'reports'; loadPendingReports()">
+        <i class="bi bi-flag me-1"></i> Signalements en attente
+        <span class="badge bg-danger ms-1">{{ reports.length }}</span>
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="activeTab === 'posts'" (click)="activeTab = 'posts'; loadAllPosts()">
+        <i class="bi bi-journal-text me-1"></i> Toutes les publications
+      </button>
+    </li>
+  </ul>
+
+  <!-- ==================== TAB : Signalements ==================== -->
+  <div *ngIf="activeTab === 'reports'">
+    <div *ngIf="loading" class="text-center py-5">
+      <div class="spinner-border text-primary"></div>
+    </div>
+
+    <div *ngIf="!loading && reports.length === 0" class="text-center text-muted py-5">
+      <i class="bi bi-check-circle fs-1 text-success"></i>
+      <p class="mt-2">Aucun signalement en attente. Tout est propre !</p>
+    </div>
+
+    <div class="table-responsive" *ngIf="!loading && reports.length > 0">
+      <table class="table table-hover align-middle">
+        <thead class="table-dark">
+          <tr>
+            <th>#</th>
+            <th>Signalé par</th>
+            <th>Type</th>
+            <th>Raison</th>
+            <th>Description</th>
+            <th>Statut</th>
+            <th>Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of reports">
+            <td>{{ r.id }}</td>
+            <td>{{ r.reporterName }}</td>
+            <td>
+              <span class="badge bg-primary" *ngIf="r.postId">Post #{{ r.postId }}</span>
+              <span class="badge bg-info" *ngIf="r.commentId">Comment #{{ r.commentId }}</span>
+            </td>
+            <td><span class="badge bg-secondary">{{ r.reason }}</span></td>
+            <td>{{ r.description || '—' }}</td>
+            <td>
+              <span class="badge" [class]="'bg-' + statusBadge(r.status)">{{ r.status }}</span>
+            </td>
+            <td>{{ r.createdAt | date:'d MMM y' }}</td>
+            <td>
+              <div class="d-flex gap-1" *ngIf="r.status === 'PENDING'">
+                <button class="btn btn-sm btn-success" (click)="resolve(r, 'RESOLVED')" title="Résoudre (supprimer le contenu)">
+                  <i class="bi bi-check-lg"></i>
+                </button>
+                <button class="btn btn-sm btn-secondary" (click)="resolve(r, 'DISMISSED')" title="Rejeter le signalement">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+                <button class="btn btn-sm btn-info" (click)="resolve(r, 'REVIEWED')" title="Marquer comme examiné">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+              <span *ngIf="r.status !== 'PENDING'" class="text-muted small">
+                par {{ r.resolvedByName || '—' }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination signalements -->
+    <div class="d-flex justify-content-between mt-3" *ngIf="totalPages > 1">
+      <button class="btn btn-outline-primary btn-sm" [disabled]="page === 0" (click)="page = page - 1; loadPendingReports()">
+        &laquo; Précédent
+      </button>
+      <span>Page {{ page + 1 }} / {{ totalPages }}</span>
+      <button class="btn btn-outline-primary btn-sm" [disabled]="page >= totalPages - 1" (click)="page = page + 1; loadPendingReports()">
+        Suivant &raquo;
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== TAB : Publications ==================== -->
+  <div *ngIf="activeTab === 'posts'">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead class="table-dark">
+          <tr>
+            <th>#</th>
+            <th>Auteur</th>
+            <th>Contenu (aperçu)</th>
+            <th>Tags</th>
+            <th>Statut</th>
+            <th>Réactions</th>
+            <th>Commentaires</th>
+            <th>Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let post of allPosts" [class.table-warning]="post.status === 'HIDDEN'">
+            <td>{{ post.id }}</td>
+            <td>{{ post.authorName }}</td>
+            <td>{{ post.content | slice:0:60 }}{{ post.content.length > 60 ? '...' : '' }}</td>
+            <td>
+              <span class="badge bg-light text-primary me-1" *ngFor="let t of post.tags">#{{ t }}</span>
+            </td>
+            <td>
+              <span class="badge"
+                    [class.bg-success]="post.status === 'ACTIVE'"
+                    [class.bg-warning]="post.status === 'HIDDEN'"
+                    [class.bg-danger]="post.status === 'DELETED'"
+              >{{ post.status }}</span>
+            </td>
+            <td>{{ post.reactionCount }}</td>
+            <td>{{ post.commentCount }}</td>
+            <td>{{ post.createdAt | date:'d MMM y' }}</td>
+            <td>
+              <button
+                *ngIf="post.status === 'ACTIVE'"
+                class="btn btn-sm btn-warning me-1"
+                (click)="hidePost(post)"
+                title="Masquer"
+              ><i class="bi bi-eye-slash"></i></button>
+              <button
+                *ngIf="post.status === 'HIDDEN'"
+                class="btn btn-sm btn-success"
+                (click)="restorePost(post)"
+                title="Restaurer"
+              ><i class="bi bi-eye"></i></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

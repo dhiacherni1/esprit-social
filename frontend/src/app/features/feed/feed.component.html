@@ -1,0 +1,70 @@
+<!-- ============================================================
+     FrontOffice – Fil Social & Publications
+     ============================================================ -->
+<div class="container mt-4">
+
+  <!-- Barre de recherche -->
+  <div class="row mb-4">
+    <div class="col-md-8 offset-md-2">
+      <div class="input-group">
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Rechercher dans le fil..."
+          [(ngModel)]="searchKeyword"
+          (keyup.enter)="onSearch()"
+        />
+        <button class="btn btn-primary" (click)="onSearch()">
+          <i class="bi bi-search"></i> Rechercher
+        </button>
+        <button class="btn btn-outline-secondary" (click)="searchKeyword=''; loadFeed()">
+          Réinitialiser
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- Colonne principale -->
+    <div class="col-md-8 offset-md-2">
+
+      <!-- Formulaire de création (visible si connecté) -->
+      <app-create-post
+        *ngIf="authService.isLoggedIn()"
+        (postCreated)="onPostCreated($event)"
+      ></app-create-post>
+
+      <!-- Loader -->
+      <div *ngIf="loading" class="text-center my-4">
+        <div class="spinner-border text-primary"></div>
+      </div>
+
+      <!-- Liste des posts -->
+      <ng-container *ngIf="!loading">
+        <div *ngIf="posts.length === 0" class="text-center text-muted py-5">
+          <i class="bi bi-inbox fs-1"></i>
+          <p class="mt-2">Aucune publication pour l'instant.</p>
+        </div>
+
+        <app-post-card
+          *ngFor="let post of posts"
+          [post]="post"
+          (tagClicked)="filterByTag($event)"
+          (postDeleted)="onPostDeleted($event)"
+        ></app-post-card>
+      </ng-container>
+
+      <!-- Pagination -->
+      <div class="d-flex justify-content-between align-items-center mt-4" *ngIf="totalPages > 1">
+        <button class="btn btn-outline-primary" [disabled]="page === 0" (click)="prevPage()">
+          &laquo; Précédent
+        </button>
+        <span>Page {{ page + 1 }} / {{ totalPages }}</span>
+        <button class="btn btn-outline-primary" [disabled]="page >= totalPages - 1" (click)="nextPage()">
+          Suivant &raquo;
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>

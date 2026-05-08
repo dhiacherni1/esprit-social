@@ -1,0 +1,199 @@
+<!-- ============================================================
+     Composant PostCard – FrontOffice
+     ============================================================ -->
+<div class="card mb-3 shadow-sm border-0">
+  <div class="card-body">
+
+    <!-- En-tête : auteur + date + actions -->
+    <div class="d-flex justify-content-between align-items-start mb-3">
+      <div class="d-flex gap-3 align-items-center">
+        <div class="avatar-circle bg-primary text-white">
+          {{ post.authorName.charAt(0) | uppercase }}
+        </div>
+        <div>
+          <div class="fw-semibold">{{ post.authorName }}</div>
+          <div class="text-muted small">{{ post.createdAt | date:'d MMM y, HH:mm' }}</div>
+        </div>
+      </div>
+      <!-- Menu actions -->
+      <div class="dropdown" *ngIf="isOwner || isAdmin">
+        <button class="btn btn-sm btn-light" data-bs-toggle="dropdown">
+          <i class="bi bi-three-dots"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li *ngIf="isOwner">
+            <button class="dropdown-item" (click)="startEdit()">
+              <i class="bi bi-pencil me-2"></i>Modifier
+            </button>
+          </li>
+          <li>
+            <button class="dropdown-item text-danger" (click)="deletePost()">
+              <i class="bi bi-trash me-2"></i>Supprimer
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Contenu -->
+    <div *ngIf="!editMode">
+      <p class="card-text" style="white-space: pre-line">{{ post.content }}</p>
+      <!-- Image/vidéo -->
+      <img *ngIf="post.mediaUrl" [src]="post.mediaUrl" class="img-fluid rounded mb-2" alt="media" />
+    </div>
+
+    <!-- Mode édition -->
+    <div *ngIf="editMode" class="mb-2">
+      <textarea class="form-control mb-2" rows="4" [(ngModel)]="editContent" maxlength="3000"></textarea>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-primary" (click)="saveEdit()">Enregistrer</button>
+        <button class="btn btn-sm btn-outline-secondary" (click)="editMode = false">Annuler</button>
+      </div>
+    </div>
+
+    <!-- Tags -->
+    <div *ngIf="(post.tags?.length ?? 0) > 0" class="mb-2">
+      <span
+        *ngFor="let tag of post.tags"
+        class="badge bg-light text-primary me-1 cursor-pointer"
+        (click)="onTagClick(tag)"
+        style="cursor:pointer"
+      >#{{ tag }}</span>
+    </div>
+
+    <!-- Compteurs -->
+    <div class="d-flex gap-3 text-muted small mb-2">
+      <span>{{ formatCount(post.reactionCount) }} réaction(s)</span>
+      <span>{{ formatCount(post.commentCount) }} commentaire(s)</span>
+    </div>
+
+    <hr class="my-2">
+
+    <!-- Barre d'actions -->
+    <div class="d-flex gap-2">
+
+      <!-- Réaction avec picker -->
+      <div class="position-relative" *ngIf="authService.isLoggedIn()">
+        <button
+          class="btn btn-sm btn-outline-secondary"
+          (click)="showReactionPicker = !showReactionPicker"
+        >
+          <span *ngIf="post.currentUserReaction">{{ currentReactionEmoji() }} {{ post.currentUserReaction | lowercase }}</span>
+          <span *ngIf="!post.currentUserReaction">👍 J'aime</span>
+        </button>
+
+        <!-- Picker d'emojis -->
+        <div *ngIf="showReactionPicker"
+             class="reaction-picker position-absolute bg-white border rounded shadow p-2 d-flex gap-1"
+             style="bottom: 40px; left: 0; z-index: 100;">
+          <button
+            *ngFor="let type of reactionTypes"
+            class="btn btn-sm p-1"
+            [title]="type"
+            (click)="react(type)"
+          >{{ reactionEmojis[type] }}</button>
+        </div>
+      </div>
+
+      <!-- Commentaires -->
+      <button class="btn btn-sm btn-outline-secondary" (click)="toggleComments()">
+        <i class="bi bi-chat"></i> Commenter
+      </button>
+
+      <!-- Signaler -->
+      <button
+        *ngIf="authService.isLoggedIn() && !isOwner"
+        class="btn btn-sm btn-outline-warning ms-auto"
+        (click)="showReportModal = true"
+      >
+        <i class="bi bi-flag"></i>
+      </button>
+    </div>
+
+    <!-- Section commentaires -->
+    <div *ngIf="showComments" class="mt-3">
+      <div *ngIf="loadingComments" class="text-center">
+        <div class="spinner-border spinner-border-sm text-primary"></div>
+      </div>
+
+      <!-- Formulaire ajout commentaire -->
+      <div *ngIf="authService.isLoggedIn()" class="d-flex gap-2 mb-3">
+        <input
+          type="text"
+          class="form-control form-control-sm"
+          placeholder="Écrire un commentaire..."
+          [(ngModel)]="newComment"
+          (keyup.enter)="addComment()"
+          maxlength="1000"
+        />
+        <button
+          class="btn btn-sm btn-primary"
+          [disabled]="!newComment.trim() || submittingComment"
+          (click)="addComment()"
+        >Envoyer</button>
+      </div>
+
+      <!-- Liste des commentaires -->
+      <div *ngFor="let comment of comments" class="comment-item mb-2">
+        <div class="d-flex gap-2 align-items-start">
+          <div class="avatar-circle-sm bg-secondary text-white">
+            {{ comment.authorName.charAt(0) | uppercase }}
+          </div>
+          <div class="flex-grow-1 bg-light rounded p-2">
+            <div class="fw-semibold small">{{ comment.authorName }}</div>
+            <div>{{ comment.content }}</div>
+            <div class="text-muted" style="font-size: 0.75rem">
+              {{ comment.createdAt | date:'d MMM, HH:mm' }}
+            </div>
+          </div>
+          <button
+            *ngIf="authService.getCurrentUser()?.userId === comment.authorId || isAdmin"
+            class="btn btn-sm btn-link text-danger p-0"
+            (click)="deleteComment(comment)"
+          ><i class="bi bi-trash"></i></button>
+        </div>
+
+        <!-- Réponses -->
+        <div *ngFor="let reply of comment.replies" class="ms-4 mt-1">
+          <div class="d-flex gap-2">
+            <div class="avatar-circle-sm bg-info text-white">
+              {{ reply.authorName.charAt(0) | uppercase }}
+            </div>
+            <div class="flex-grow-1 bg-light rounded p-2">
+              <div class="fw-semibold small">{{ reply.authorName }}</div>
+              <div>{{ reply.content }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Signalement -->
+<div *ngIf="showReportModal" class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,.5)">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Signaler cette publication</h5>
+        <button class="btn-close" (click)="showReportModal = false"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Raison du signalement</label>
+        <select class="form-select" [(ngModel)]="reportReason">
+          <option value="">-- Choisir --</option>
+          <option value="SPAM">Spam</option>
+          <option value="HARASSMENT">Harcèlement</option>
+          <option value="HATE_SPEECH">Discours haineux</option>
+          <option value="MISINFORMATION">Désinformation</option>
+          <option value="INAPPROPRIATE_CONTENT">Contenu inapproprié</option>
+          <option value="OTHER">Autre</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="showReportModal = false">Annuler</button>
+        <button class="btn btn-warning" [disabled]="!reportReason" (click)="submitReport()">Signaler</button>
+      </div>
+    </div>
+  </div>
+</div>
